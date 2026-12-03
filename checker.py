@@ -12,9 +12,9 @@ from qgis.core import (
 from qgis.PyQt.QtCore import QVariant
 from qgis.PyQt.QtGui import QColor
 
-POLY = QgsWkbTypes.PolygonGeometry
-LINE = QgsWkbTypes.LineGeometry
-POINT = QgsWkbTypes.PointGeometry
+POLY = QgsWkbTypes.GeometryType.PolygonGeometry
+LINE = QgsWkbTypes.GeometryType.LineGeometry
+POINT = QgsWkbTypes.GeometryType.PointGeometry
 
 
 class Cancelled(Exception):
@@ -80,7 +80,7 @@ def _meters_unit():
     try:
         return Qgis.DistanceUnit.Meters
     except AttributeError:
-        return QgsUnitTypes.DistanceMeters
+        return QgsUnitTypes.DistanceUnit.DistanceMeters
 
 
 def _is_metric_projected(crs):
@@ -238,7 +238,7 @@ def _miter_buffer(g, d):
     try:
         return g.buffer(d, 4, Qgis.EndCapStyle.Round, Qgis.JoinStyle.Miter, 5.0)
     except (AttributeError, TypeError):
-        return g.buffer(d, 4, QgsGeometry.CapRound, QgsGeometry.JoinStyleMiter, 5.0)
+        return g.buffer(d, 4, QgsGeometry.EndCapStyle.CapRound, QgsGeometry.JoinStyle.JoinStyleMiter, 5.0)
 
 
 def find_open_gaps_hull(union, margin, tol, min_area):

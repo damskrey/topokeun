@@ -95,7 +95,7 @@ def fix_blocker(layer):
         if layer.readOnly():
             return "Layer is read-only."
         caps = layer.dataProvider().capabilities()
-        need = QgsVectorDataProvider.ChangeGeometries | QgsVectorDataProvider.AddFeatures
+        need = QgsVectorDataProvider.Capability.ChangeGeometries | QgsVectorDataProvider.Capability.AddFeatures
         if (caps & need) != need:
             return "This data source does not allow adding/changing features."
     except Exception as ex:

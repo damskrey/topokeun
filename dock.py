@@ -78,8 +78,8 @@ OPTIONAL = [
 
 
 PFX = "Topokeun/"
-IDX_ROLE = Qt.UserRole          # index into TopologyDock.errors (column 0 item)
-SORT_ROLE = Qt.UserRole + 2     # numeric sort key
+IDX_ROLE = Qt.ItemDataRole.UserRole          # index into TopologyDock.errors (column 0 item)
+SORT_ROLE = Qt.ItemDataRole.UserRole + 2     # numeric sort key
 
 
 class _NumItem(QTableWidgetItem):
@@ -103,7 +103,7 @@ class _ResultsDock(QDockWidget):
     def __init__(self, parent):
         super().__init__("Topology results", parent)
         self.setObjectName("TopokeunResultsDock")
-        self.setAllowedAreas(Qt.AllDockWidgetAreas)
+        self.setAllowedAreas(Qt.DockWidgetArea.AllDockWidgetAreas)
 
     def closeEvent(self, ev):
         self.closed.emit()
@@ -168,12 +168,12 @@ class TopologyDock(QDockWidget):
         head = QFormLayout()
         head.setContentsMargins(0, 0, 0, 0)
         self.cmb_layer = QgsMapLayerComboBox()
-        self.cmb_layer.setFilters(QgsMapLayerProxyModel.HasGeometry)
+        self.cmb_layer.setFilters(QgsMapLayerProxyModel.Filter.HasGeometry)
         head.addRow("Layer:", self.cmb_layer)
 
         self.lbl_aoi = QLabel("AOI layer (optional):")
         self.cmb_aoi = QgsMapLayerComboBox()
-        self.cmb_aoi.setFilters(QgsMapLayerProxyModel.PolygonLayer)
+        self.cmb_aoi.setFilters(QgsMapLayerProxyModel.Filter.PolygonLayer)
         self.cmb_aoi.setAllowEmptyLayer(True)
         self.cmb_aoi.setCurrentIndex(0)
         self.cmb_aoi.setToolTip(
@@ -261,7 +261,7 @@ class TopologyDock(QDockWidget):
         lay.addLayout(form)
 
         disp = QFormLayout()
-        disp.setRowWrapPolicy(QFormLayout.WrapAllRows)
+        disp.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
         self.cmb_hl = QComboBox()
         for text, key in (("Normal", "normal"), ("Thick", "thick"), ("Extra thick", "xthick")):
             self.cmb_hl.addItem(text, key)
@@ -334,8 +334,8 @@ class TopologyDock(QDockWidget):
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.NoFrame)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setWidget(sp_page)
         self._tab_settings = scroll
         self.tabs.addTab(scroll, "Settings")
@@ -387,7 +387,7 @@ class TopologyDock(QDockWidget):
         self.cmb_gapview.addItem("Open gaps drawn as edge lines (ArcGIS style)", "edges")
         self.cmb_gapview.addItem("Open gaps drawn as polygons", "polygons")
         self.cmb_gapview.setSizeAdjustPolicy(
-            QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.cmb_gapview.setMinimumContentsLength(12)
         self.cmb_gapview.setToolTip(
             "Display only. An open gap (one that reaches the outside) is ONE error "
@@ -447,17 +447,17 @@ class TopologyDock(QDockWidget):
         self.table = QTableWidget(0, 6)
         self.table.setHorizontalHeaderLabels(
             ["Rule", "FID A", "FID B", "Size", "Note", "Status"])
-        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.table.setSelectionMode(QAbstractItemView.ExtendedSelection)
-        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         hh = self.table.horizontalHeader()
-        hh.setSectionResizeMode(QHeaderView.Interactive)     # every column is user-resizable
+        hh.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)     # every column is user-resizable
         for col, wd in ((0, 72), (1, 52), (2, 52), (3, 90), (4, 260), (5, 110)):
             self.table.setColumnWidth(col, wd)
         hh.setStretchLastSection(True)     # Status fills the free space; drag any edge to resize
         hh.setMinimumSectionSize(34)
         hh.setSectionsClickable(True)
-        self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)   # widen Note/Status beyond the dock
+        self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)   # widen Note/Status beyond the dock
         self.table.verticalHeader().setVisible(False)
         self.table.verticalHeader().setDefaultSectionSize(22)
         self.table.setMinimumHeight(140)
@@ -509,8 +509,8 @@ class TopologyDock(QDockWidget):
         self.btn_more.setText("Export / exceptions table")
         self.btn_more.setCheckable(True)
         self.btn_more.setAutoRaise(True)
-        self.btn_more.setArrowType(Qt.RightArrow)
-        self.btn_more.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.btn_more.setArrowType(Qt.ArrowType.RightArrow)
+        self.btn_more.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         al.addWidget(self.btn_more)
         more = QFrame()
         ml = QVBoxLayout(more)
@@ -535,7 +535,7 @@ class TopologyDock(QDockWidget):
 
         def _toggle_more(on):
             more.setVisible(on)
-            self.btn_more.setArrowType(Qt.DownArrow if on else Qt.RightArrow)
+            self.btn_more.setArrowType(Qt.ArrowType.DownArrow if on else Qt.ArrowType.RightArrow)
         self.btn_more.toggled.connect(_toggle_more)
 
         # The page scrolls when the dock is short, so opening the export section
@@ -543,8 +543,8 @@ class TopologyDock(QDockWidget):
         # window past the screen edge).
         res_scroll = QScrollArea()
         res_scroll.setWidgetResizable(True)
-        res_scroll.setFrameShape(QFrame.NoFrame)
-        res_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        res_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        res_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         res_scroll.setWidget(res)
         self._tab_results = res_scroll
         self.tabs.addTab(res_scroll, "Results")
@@ -649,7 +649,7 @@ class TopologyDock(QDockWidget):
             self.tabs.hide()
             first = self._split is None
             if first:
-                self._split = QSplitter(Qt.Horizontal)
+                self._split = QSplitter(Qt.Orientation.Horizontal)
                 self._split.setChildrenCollapsible(False)
                 self._right = QWidget()
                 rv = QVBoxLayout(self._right)
@@ -659,8 +659,8 @@ class TopologyDock(QDockWidget):
                 self._right_tabs = QTabWidget()
                 self._act_scroll = QScrollArea()
                 self._act_scroll.setWidgetResizable(True)
-                self._act_scroll.setFrameShape(QFrame.NoFrame)
-                self._act_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+                self._act_scroll.setFrameShape(QFrame.Shape.NoFrame)
+                self._act_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
             self._res_layout.removeWidget(self._actions_panel)
             self._act_scroll.setWidget(self._actions_panel)
             self._actions_panel.show()
@@ -708,7 +708,7 @@ class TopologyDock(QDockWidget):
     def _make_placeholder(self):
         lbl = QLabel("The table is shown in a separate window.\n"
                      "Click 'Dock back' to bring it here.")
-        lbl.setAlignment(Qt.AlignCenter)
+        lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lbl.setWordWrap(True)
         return lbl
 
@@ -723,7 +723,7 @@ class TopologyDock(QDockWidget):
         if self._res_dock is None:
             self._res_dock = _ResultsDock(self.iface.mainWindow())
             self._res_dock.closed.connect(lambda: self.dock_back_results())
-            self.iface.addDockWidget(Qt.BottomDockWidgetArea, self._res_dock)
+            self.iface.addDockWidget(Qt.DockWidgetArea.BottomDockWidgetArea, self._res_dock)
         if self._placeholder is None:
             self._placeholder = self._make_placeholder()
         self._table_pos = idx
@@ -954,7 +954,7 @@ class TopologyDock(QDockWidget):
             return
         if task.error_msg:
             QgsMessageLog.logMessage(task.error_msg, "Topokeun - Topology Checker",
-                                     Qgis.Critical)
+                                     Qgis.MessageLevel.Critical)
             last = task.error_msg.strip().splitlines()[-1]
             self.lbl.setText("Error: %s (details in the Log Messages panel)" % last)
             return
@@ -1137,7 +1137,7 @@ class TopologyDock(QDockWidget):
         for r in range(self.table.rowCount()):
             if self._row_err_idx(r) in idx_set:
                 sm.select(model.index(r, 0),
-                          QItemSelectionModel.Select | QItemSelectionModel.Rows)
+                          QItemSelectionModel.SelectionFlag.Select | QItemSelectionModel.SelectionFlag.Rows)
                 if first is None:
                     first = r
         if first is not None:
@@ -1308,7 +1308,7 @@ class TopologyDock(QDockWidget):
         layer = self.src_layer
         dlg = FixDialog(self.iface, layer, sel, self.iface.mainWindow(),
                         provider=self._fix_candidates)
-        dlg.setWindowModality(Qt.NonModal)      # the map stays usable while fixing
+        dlg.setWindowModality(Qt.WindowModality.NonModal)      # the map stays usable while fixing
         dlg.applied.connect(lambda l=layer, d=dlg: self._on_fix_applied(l, list(d.errors)))
         dlg.finished.connect(lambda _r, d=dlg, l=layer: self._on_fix_closed(d, l))
         self._fix_dlg = dlg
@@ -1539,7 +1539,7 @@ class TopologyDock(QDockWidget):
                 aoi_layer=self.cmb_aoi.currentLayer(), t_ok=t_ok)
         except Exception as ex:
             QgsMessageLog.logMessage("Local re-check failed: %s" % ex,
-                                     "Topokeun - Topology Checker", Qgis.Warning)
+                                     "Topokeun - Topology Checker", Qgis.MessageLevel.Warning)
             self._reload_and_refresh(prefix + "Local re-check failed (%s) - press Run." % ex)
             return
         for e in res["solved"]:
@@ -1756,12 +1756,12 @@ class TopologyDock(QDockWidget):
         so the selection (and with it the zoom to the error) does not change."""
         if obj is self.table.viewport():
             t = ev.type()
-            if t in (QEvent.MouseButtonPress, QEvent.MouseButtonRelease,
-                     QEvent.MouseButtonDblClick) and ev.button() == Qt.RightButton:
-                if t == QEvent.MouseButtonPress:
+            if t in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonRelease,
+                     QEvent.Type.MouseButtonDblClick) and ev.button() == Qt.MouseButton.RightButton:
+                if t == QEvent.Type.MouseButtonPress:
                     self._hide_highlight()
                 return True
-            if t == QEvent.ContextMenu:
+            if t == QEvent.Type.ContextMenu:
                 return True
         return super().eventFilter(obj, ev)
 
@@ -1812,7 +1812,7 @@ class TopologyDock(QDockWidget):
         idx = self._row_err_idx(row)
         if idx is None or idx >= len(self.errors):
             return
-        zoom_out = bool(QApplication.keyboardModifiers() & Qt.ShiftModifier)
+        zoom_out = bool(QApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier)
         try:
             scale = zoom_closer(self.iface, self.src_layer, self.errors[idx],
                                 0.5 if zoom_out else 2.0)

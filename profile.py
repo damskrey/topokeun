@@ -46,7 +46,7 @@ def _constraint(layer, idx, name):
 
 def _is_virtual(layer, idx):
     try:
-        return layer.fields().fieldOrigin(idx) == QgsFields.OriginExpression
+        return layer.fields().fieldOrigin(idx) == QgsFields.FieldOrigin.OriginExpression
     except Exception:
         return False
 

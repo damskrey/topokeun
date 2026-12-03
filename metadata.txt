@@ -2,9 +2,9 @@
 name=Topokeun - Topology Checker & Fixer
 qgisMinimumVersion=3.16
 description=Topology checker and fixer for points, lines, and polygons with tolerance filtering.
-version=0.8.11
+version=0.8.12
 author=Damar Galih Maulida
-email=damargalih.big@gmail.com
+email=damargalh.big@gmail.com
 about=Alternative to the built-in QGIS Topology Checker that not only detects topology errors but can also fix them.
     Includes tolerance, minimum size and sliver filtering to avoid false positives. Analysis runs in a metric CRS (automatic UTM for geographic layers), so tolerance and sizes are in meters.
     Supported rules: Points (Must Be Disjoint); Lines (Overlap, Intersect, Self-Intersect, Self-Overlap, Pseudo Nodes, Single Part, Dangles); Polygons (Overlap, Gaps).
@@ -17,5 +17,7 @@ category=Vector
 icon=icon.png
 experimental=True
 deprecated=False
-changelog=0.8.11
+changelog=0.8.12
+    - Qt6 compatibility: use fully qualified enums
+    0.8.11
     - Initial public release

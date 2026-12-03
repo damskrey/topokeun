@@ -27,7 +27,7 @@ class TopokeunPlugin:
         if self.dock is None:
             from .dock import TopologyDock
             self.dock = TopologyDock(self.iface, self.iface.mainWindow())
-            self.iface.addDockWidget(Qt.RightDockWidgetArea, self.dock)
+            self.iface.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dock)
         self.dock.show()
         self.dock.raise_()
         self.dock.reveal_results()

@@ -19,7 +19,7 @@ NO_FILL = QColor(0, 0, 0, 0)
 
 def _x_icon():
     try:
-        return QgsVertexMarker.ICON_X
+        return QgsVertexMarker.IconType.ICON_X
     except AttributeError:
         return QgsVertexMarker.IconType.ICON_X
 
@@ -51,7 +51,7 @@ class Highlighter:
         for g in geoms:
             try:
                 gt = QgsWkbTypes.geometryType(g.wkbType())
-                extra = 2 if gt != QgsWkbTypes.PolygonGeometry else 0   # lines/points look thinner
+                extra = 2 if gt != QgsWkbTypes.GeometryType.PolygonGeometry else 0   # lines/points look thinner
                 self._band(g, layer, gt, halo, NO_FILL, halo_px + extra)
                 self._band(g, layer, gt, line, fill, core + extra)
             except Exception:
@@ -65,7 +65,7 @@ class Highlighter:
         rb.setColor(line)
         rb.setFillColor(fill)
         rb.setWidth(int(width))
-        if gt == QgsWkbTypes.PointGeometry:
+        if gt == QgsWkbTypes.GeometryType.PointGeometry:
             try:
                 rb.setIconSize(int(width) * 3)
             except Exception:
@@ -105,7 +105,7 @@ class Highlighter:
             except Exception:
                 pass
             try:
-                it.reset(QgsWkbTypes.PolygonGeometry)     # rubber bands only
+                it.reset(QgsWkbTypes.GeometryType.PolygonGeometry)     # rubber bands only
             except Exception:
                 pass
             try:

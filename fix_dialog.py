@@ -148,7 +148,7 @@ class FixDialog(QDialog):
 
         self.tabs = QTabWidget()
         # tabs on top, log below, with a draggable divider between them
-        self._vsplit = QSplitter(Qt.Vertical)
+        self._vsplit = QSplitter(Qt.Orientation.Vertical)
         self._vsplit.setChildrenCollapsible(False)
         lay.addWidget(self._vsplit, 1)
         self._vsplit.addWidget(self.tabs)
@@ -218,7 +218,7 @@ class FixDialog(QDialog):
         (the page scrolls) instead of being held open by its tallest tab."""
         sa = QScrollArea()
         sa.setWidgetResizable(True)
-        sa.setFrameShape(QFrame.NoFrame)
+        sa.setFrameShape(QFrame.Shape.NoFrame)
         sa.setWidget(w)
         return sa
 
@@ -286,11 +286,11 @@ class FixDialog(QDialog):
             if i in pks or prof._is_virtual(self.layer, i):
                 continue
             it = QListWidgetItem(fld.name())
-            it.setFlags(it.flags() | Qt.ItemIsUserCheckable)
+            it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             low = fld.name().lower()
             guess = not fld.isNumeric() and not any(low == k or low.startswith(k + "_")
                                                     for k in skip)
-            it.setCheckState(Qt.Checked if guess else Qt.Unchecked)
+            it.setCheckState(Qt.CheckState.Checked if guess else Qt.CheckState.Unchecked)
             lst.addItem(it)
         lst.setEnabled(default_on)
         chk.toggled.connect(lst.setEnabled)
@@ -301,7 +301,7 @@ class FixDialog(QDialog):
     @staticmethod
     def _picked(lst):
         return [lst.item(i).text() for i in range(lst.count())
-                if lst.item(i).checkState() == Qt.Checked]
+                if lst.item(i).checkState() == Qt.CheckState.Checked]
 
     def _build_invalid_tab(self):
         box = QVBoxLayout()
@@ -472,15 +472,15 @@ class FixDialog(QDialog):
         v.addWidget(lbl)
         self.tbl = QTableWidget(0, 4)
         self.tbl.setHorizontalHeaderLabels(["Field", "New feature", "Expression", "Recalc"])
-        self.tbl.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-        self.tbl.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
-        self.tbl.setSelectionMode(QAbstractItemView.NoSelection)
+        self.tbl.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.tbl.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        self.tbl.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         names = [f.name() for i, f in enumerate(self.layer.fields())
                  if not prof._is_virtual(self.layer, i)]
         self.tbl.setRowCount(len(names))
         for r, name in enumerate(names):
             it = QTableWidgetItem(name)
-            it.setFlags(Qt.ItemIsEnabled)
+            it.setFlags(Qt.ItemFlag.ItemIsEnabled)
             self.tbl.setItem(r, 0, it)
             cmb = QComboBox()
             for text, data in POLICY_ITEMS:
@@ -687,7 +687,7 @@ class FixDialog(QDialog):
 
     def changeEvent(self, ev):
         super().changeEvent(ev)
-        if ev.type() == QEvent.ActivationChange and self.isActiveWindow():
+        if ev.type() == QEvent.Type.ActivationChange and self.isActiveWindow():
             self.sync_selection()
 
     # ----------------------------------------------------------- plans
@@ -735,8 +735,8 @@ class FixDialog(QDialog):
             self, "Apply fix",
             "%s\n\nThe changes go to the layer's edit buffer: undo with 'Undo fix' "
             "(or Ctrl+Z); nothing is saved until you save the layer edits.\n\nApply?" % lines[0],
-            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
-        if ans != QMessageBox.Yes:
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+        if ans != QMessageBox.StandardButton.Yes:
             return
         try:
             fixer.apply_plan(self.layer, plan, profile)
@@ -807,7 +807,7 @@ class FixDialog(QDialog):
             self.log.setPlainText("No overlap pieces found.\n" + "\n".join(model.warnings))
             return
         dlg = OverlapReviewDialog(self.iface, self.layer, model, self._collect(), self)
-        dlg.setWindowModality(Qt.NonModal)      # keep the QGIS map usable meanwhile
+        dlg.setWindowModality(Qt.WindowModality.NonModal)      # keep the QGIS map usable meanwhile
         dlg.finished.connect(self._review_closed)
         self._review = dlg
         self.btn_ov_review.setEnabled(False)
@@ -884,7 +884,7 @@ class OverlapReviewDialog(QDialog):
         steps = QLabel("<b>1</b> select a piece &rarr; <b>2</b> select a feature below to "
                        "see it on the map, then <b>tick &quot;Keeps&quot;</b> (or double-click it) "
                        "&rarr; <b>3</b> press <b>Apply decisions</b>.")
-        steps.setTextFormat(Qt.RichText)
+        steps.setTextFormat(Qt.TextFormat.RichText)
         steps.setWordWrap(True)
         lay.addWidget(steps)
         self.lbl = QLabel("")
@@ -906,10 +906,10 @@ class OverlapReviewDialog(QDialog):
         # --- pieces
         self.table = QTableWidget(len(model.pieces), 4)
         self.table.setHorizontalHeaderLabels(["Piece", "Area (m2)", "Goes to", "Rule suggests"])
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
-        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.table.setSelectionMode(QAbstractItemView.SingleSelection)
-        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setMinimumHeight(70)
         for r, p in enumerate(model.pieces):
             self.table.setItem(r, 0, QTableWidgetItem(str(p["id"] + 1)))
@@ -924,10 +924,10 @@ class OverlapReviewDialog(QDialog):
         lay.addWidget(QLabel("Features covering the selected piece:"))
         self.cand = QTableWidget(0, 2 + len(self.fnames))
         self.cand.setHorizontalHeaderLabels(["Keeps", "FID"] + [n for _, n in self.fnames])
-        self.cand.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
-        self.cand.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.cand.setSelectionMode(QAbstractItemView.SingleSelection)
-        self.cand.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.cand.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        self.cand.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.cand.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.cand.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.cand.setMinimumHeight(90)
         lay.addWidget(self.cand, 1)
 
@@ -990,7 +990,7 @@ class OverlapReviewDialog(QDialog):
 
     def _owner_at(self, row):
         item = self.cand.item(row, 1)
-        return item.data(Qt.UserRole) if item is not None else None
+        return item.data(Qt.ItemDataRole.UserRole) if item is not None else None
 
     def _current_owner(self):
         rows = self.cand.selectionModel().selectedRows()
@@ -1004,11 +1004,11 @@ class OverlapReviewDialog(QDialog):
         for r, fid in enumerate(p["owners"]):
             feat = self.layer.getFeature(fid)
             tick = QTableWidgetItem("rule's pick" if (chosen is None and suggested == fid) else "")
-            tick.setFlags(Qt.ItemIsUserCheckable | Qt.ItemIsEnabled | Qt.ItemIsSelectable)
-            tick.setCheckState(Qt.Checked if chosen == fid else Qt.Unchecked)
+            tick.setFlags(Qt.ItemFlag.ItemIsUserCheckable | Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
+            tick.setCheckState(Qt.CheckState.Checked if chosen == fid else Qt.CheckState.Unchecked)
             self.cand.setItem(r, 0, tick)
             it = QTableWidgetItem(str(fid))
-            it.setData(Qt.UserRole, fid)
+            it.setData(Qt.ItemDataRole.UserRole, fid)
             self.cand.setItem(r, 1, it)
             for c, (i, _name) in enumerate(self.fnames):
                 v = prof.nz(feat.attribute(i)) if feat.isValid() else None
@@ -1051,13 +1051,13 @@ class OverlapReviewDialog(QDialog):
     # ------------------------------------------------------- highlight
     def _band(self, geom, line, fill, width, halo=None):
         if halo is not None:           # a wide light halo under the line keeps it readable
-            hb = QgsRubberBand(self.canvas, QgsWkbTypes.PolygonGeometry)
+            hb = QgsRubberBand(self.canvas, QgsWkbTypes.GeometryType.PolygonGeometry)
             hb.setToGeometry(geom, self.layer)
             hb.setColor(halo)
             hb.setFillColor(CLEAR)
             hb.setWidth(int(width) + 6)
             self.rbs.append(hb)
-        rb = QgsRubberBand(self.canvas, QgsWkbTypes.PolygonGeometry)
+        rb = QgsRubberBand(self.canvas, QgsWkbTypes.GeometryType.PolygonGeometry)
         rb.setToGeometry(geom, self.layer)
         rb.setColor(line)
         rb.setFillColor(fill)
@@ -1076,7 +1076,7 @@ class OverlapReviewDialog(QDialog):
             except Exception:
                 pass
             try:
-                rb.reset(QgsWkbTypes.PolygonGeometry)
+                rb.reset(QgsWkbTypes.GeometryType.PolygonGeometry)
             except Exception:
                 try:
                     rb.reset()
@@ -1151,7 +1151,7 @@ class OverlapReviewDialog(QDialog):
     def _tick_row(self, row):
         item = self.cand.item(row, 0)
         if item is not None:
-            item.setCheckState(Qt.Checked)
+            item.setCheckState(Qt.CheckState.Checked)
 
     def _on_cand_item_changed(self, item):
         if self._filling or item.column() != 0:
@@ -1160,7 +1160,7 @@ class OverlapReviewDialog(QDialog):
         fid = self._owner_at(item.row())
         if pid is None or fid is None:
             return
-        if item.checkState() == Qt.Checked:
+        if item.checkState() == Qt.CheckState.Checked:
             self.decisions[pid] = fid
             advance = self.chk_next.isChecked()
         elif self.decisions.get(pid) == fid:
@@ -1258,8 +1258,8 @@ class OverlapReviewDialog(QDialog):
             msg += "\n\n" + "\n".join(warn)
         msg += "\n\nThe changes go to the layer's edit buffer (undo with 'Undo fix' or Ctrl+Z).\n\nApply?"
         ans = QMessageBox.question(self, "Apply overlap decisions", msg,
-                                   QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
-        if ans != QMessageBox.Yes:
+                                   QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+        if ans != QMessageBox.StandardButton.Yes:
             return
         plan = fixer.Plan()
         plan.modify, plan.delete = modify, delete

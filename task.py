@@ -13,7 +13,7 @@ class CheckTask(QgsTask):
     done = pyqtSignal(bool)    # emitted on the main thread when finished
 
     def __init__(self, description, job):
-        super().__init__(description, QgsTask.CanCancel)
+        super().__init__(description, QgsTask.Flag.CanCancel)
         self.job = job
         self.errors = []
         self.error_msg = None
