@@ -22,7 +22,7 @@ from . import checker, fixer, profile as prof
 from .highlight import Highlighter
 from . import ui_prefs
 
-GEOM_KEY = "BetterTopologyChecker/geom/"
+GEOM_KEY = "Topokeun/geom/"
 
 
 def run_dialog(dlg):

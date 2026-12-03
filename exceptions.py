@@ -58,7 +58,7 @@ def default_path():
     fn = QgsProject.instance().fileName()
     if fn and os.path.isabs(fn) and os.path.isdir(os.path.dirname(fn)):
         return os.path.splitext(fn)[0] + "_topology_exceptions.gpkg"
-    d = os.path.join(QgsApplication.qgisSettingsDirPath(), "better_topology_checker")
+    d = os.path.join(QgsApplication.qgisSettingsDirPath(), "topokeun")
     os.makedirs(d, exist_ok=True)
     return os.path.join(d, "exceptions.gpkg")
 

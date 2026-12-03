@@ -6,7 +6,7 @@ Stored with QgsSettings, so they survive restarts and are shared by every window
 """
 from qgis.core import QgsSettings
 
-PFX = "BetterTopologyChecker/ui/"
+PFX = "Topokeun/ui/"
 
 # (core stroke px, halo stroke px) of the highlight drawn on the map
 HIGHLIGHT = {"normal": (3, 7), "thick": (5, 12), "xthick": (8, 18)}

@@ -2,5 +2,5 @@
 
 
 def classFactory(iface):
-    from .plugin import BetterTopologyPlugin
-    return BetterTopologyPlugin(iface)
+    from .plugin import TopokeunPlugin
+    return TopokeunPlugin(iface)

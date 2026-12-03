@@ -77,7 +77,7 @@ OPTIONAL = [
 ]
 
 
-PFX = "BetterTopologyChecker/"
+PFX = "Topokeun/"
 IDX_ROLE = Qt.UserRole          # index into TopologyDock.errors (column 0 item)
 SORT_ROLE = Qt.UserRole + 2     # numeric sort key
 
@@ -92,8 +92,8 @@ class _NumItem(QTableWidgetItem):
             return super().__lt__(other)
 
 
-KEY_POPPED = "BetterTopologyChecker/results_popped"
-KEY_GEOM = "BetterTopologyChecker/results_geometry"
+KEY_POPPED = "Topokeun/results_popped"
+KEY_GEOM = "Topokeun/results_geometry"
 
 
 class _ResultsDock(QDockWidget):
@@ -102,7 +102,7 @@ class _ResultsDock(QDockWidget):
 
     def __init__(self, parent):
         super().__init__("Topology results", parent)
-        self.setObjectName("BetterTopologyCheckerResultsDock")
+        self.setObjectName("TopokeunResultsDock")
         self.setAllowedAreas(Qt.AllDockWidgetAreas)
 
     def closeEvent(self, ev):

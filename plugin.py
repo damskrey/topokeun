@@ -7,7 +7,7 @@ from qgis.PyQt.QtWidgets import QAction
 from qgis.core import QgsApplication
 
 
-class BetterTopologyPlugin:
+class TopokeunPlugin:
     def __init__(self, iface):
         self.iface = iface
         self.action = None

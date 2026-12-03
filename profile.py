@@ -14,7 +14,7 @@ from qgis.core import (
 )
 from qgis.PyQt.QtCore import QVariant
 
-SCOPE = "BetterTopologyChecker"
+SCOPE = "Topokeun"
 POLICIES = ("copy", "null", "default", "expr")
 PRIORITY_MODES = ("none", "field", "expr", "larger", "smaller")
 
