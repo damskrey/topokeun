@@ -129,6 +129,7 @@ class FixDialog(QDialog):
         self.errors = list(errors)
         self.mp, self.gaps, self.ovs, self.dang, self.pseudo = [], [], [], [], []
         self.selfov, self.inter, self.dup, self.outside = [], [], [], []
+        self.lov = []
         self.invalid = []
         self._split_errors(errors)
         self._kind = checker.layer_kind(layer)
@@ -166,6 +167,7 @@ class FixDialog(QDialog):
             self._build_pseudo_tab()
             self._build_selfov_tab()
             self._build_inter_tab()
+            self._build_lineov_tab()
         elif self._kind == "point":
             self._build_dup_tab()
             self._build_outside_tab()
@@ -389,6 +391,49 @@ class FixDialog(QDialog):
             "Overlapping segments between two different lines are not fixed "
             "automatically.",
             lambda: fixer.plan_intersections(self.layer, self.inter))
+
+    def _build_lineov_tab(self):
+        box = QVBoxLayout()
+        f = QFormLayout()
+        self.cmb_lo_mode = QComboBox()
+        self.cmb_lo_mode.addItem("Remove the overlap from one line", "trim")
+        self.cmb_lo_mode.addItem("Merge the two lines into one", "merge")
+        self.cmb_lo_mode.addItem("Cut at the overlap, keep it once as its own line", "split")
+        self.cmb_lo_owner = QComboBox()
+        self.cmb_lo_owner.addItem("Longer line", "longer")
+        self.cmb_lo_owner.addItem("Lower FID", "lower_fid")
+        self.cmb_lo_owner.addItem("Overlap priority (Settings tab)", "priority")
+        self.cmb_lo_owner.setToolTip(
+            "Which line keeps the shared stretch. With 'Overlap priority' a tie or an "
+            "unusable value falls back to the longer line.")
+        f.addRow("Fix:", self.cmb_lo_mode)
+        f.addRow("Line that keeps the overlap:", self.cmb_lo_owner)
+        box.addLayout(f)
+        fb, self.chk_lo_same, self.lst_lo = self._field_picker(
+            "Merge only when these fields are equal in both lines:", True)
+        self._lo_merge_box = QWidget()
+        self._lo_merge_box.setLayout(fb)
+        box.addWidget(self._lo_merge_box)
+
+        def _sync(*_):
+            m = self.cmb_lo_mode.currentData()
+            self.cmb_lo_owner.setEnabled(m != "merge")
+            self._lo_merge_box.setVisible(m == "merge")
+        self.cmb_lo_mode.currentIndexChanged.connect(_sync)
+        _sync()
+        self._simple_tab(
+            "Line overlap", self.lov,
+            "Two different lines run on top of each other. Choose what to do with the "
+            "shared stretch. 'Remove' cuts it out of one line (a line that is fully "
+            "covered is deleted); 'Merge' joins both lines into one; 'Cut' keeps the "
+            "stretch once as a new feature. Use Preview to see the result first.",
+            lambda: fixer.plan_line_overlap(self.layer, self.lov, dict(
+                mode=self.cmb_lo_mode.currentData(),
+                owner=self.cmb_lo_owner.currentData(),
+                profile=self._collect(),
+                same_attrs=self.chk_lo_same.isChecked(),
+                fields=self._picked(self.lst_lo))),
+            box)
 
     def _build_dup_tab(self):
         box, self.chk_dp_same, self.lst_dp = self._field_picker(
@@ -619,6 +664,7 @@ class FixDialog(QDialog):
             (self.mp, ("multipart",)), (self.gaps, ("gap",)), (self.ovs, ("overlap",)),
             (self.dang, ("dangle",)), (self.pseudo, ("pseudo_node",)),
             (self.selfov, ("self_overlap",)), (self.inter, ("intersect", "self_intersect")),
+            (self.lov, ("line_overlap",)),
             (self.dup, ("duplicate",)), (self.outside, ("outside_aoi",)),
             (self.invalid, ("invalid",))]
         for lst, types in groups:
@@ -629,6 +675,7 @@ class FixDialog(QDialog):
         counted = [("multipart", self.mp), ("gap", self.gaps), ("overlap", self.ovs),
                    ("dangle", self.dang), ("pseudo node", self.pseudo),
                    ("self-overlap", self.selfov), ("intersection", self.inter),
+                   ("line overlap", self.lov),
                    ("duplicate point", self.dup), ("outside AOI", self.outside),
                    ("invalid geometry", self.invalid)]
         info = "Selected: " + (", ".join("%d %s" % (len(v), n) for n, v in counted if v)

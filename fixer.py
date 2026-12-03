@@ -851,6 +851,192 @@ def plan_intersections(layer, errors, opts=None):
     return plan
 
 
+# ------------------------------------------------------------------ line overlap
+class _LenMetric:
+    """Stand-in for the overlap model's metric: 'size' of a line is its length."""
+
+    def __init__(self, met):
+        self._m = met
+
+    def area(self, g):
+        return self._m.length(g)
+
+
+class _LineOwnerModel:
+    """Just enough of OverlapModel for suggest_owner() to work on lines."""
+
+    def __init__(self, layer, geoms, met):
+        self.layer, self.orig, self.metric = layer, geoms, _LenMetric(met)
+
+
+def _flat_buffer(g, dist):
+    """Buffer with flat ends: it stops exactly where the overlap stops."""
+    try:
+        return g.buffer(dist, 4, Qgis.EndCapStyle.Flat, Qgis.JoinStyle.Round, 2.0)
+    except Exception:
+        _log.debug("Flat buffer not available, using a round one", exc_info=True)
+        return g.buffer(dist, 4)
+
+
+def _line_pieces(g, tol):
+    """Line parts of a geometry (joined where they continue), slivers dropped."""
+    if not _ok(g):
+        return []
+    try:
+        m = g.mergeLines()
+        parts = _parts(m) if _ok(m) else _parts(g)
+    except Exception:
+        _log.debug("Ignored error", exc_info=True)
+        parts = _parts(g)
+    return [p for p in parts if _is_kind(p, LINE) and p.length() > tol * 2]
+
+
+def _line_owner(layer, fa, fb, ga, gb, opts, model, met):
+    """FID of the line that keeps a shared stretch (and the other one that loses it)."""
+    a, b = fa.id(), fb.id()
+    rule = opts.get("owner", "longer")
+    if rule == "priority":
+        w = suggest_owner(model, {"owners": [a, b]}, opts.get("profile") or {})
+        if w is not None:
+            return w, (b if w == a else a)
+        rule = "longer"                    # no usable priority value: fall back
+    if rule == "longer":
+        la, lb = met.length(ga), met.length(gb)
+        if abs(la - lb) > 1e-9:
+            w = a if la > lb else b
+            return w, (b if w == a else a)
+    w = min(a, b)
+    return w, (b if w == a else a)
+
+
+def plan_line_overlap(layer, errors, opts):
+    """Overlapping segments between two different lines.
+    opts: mode 'trim' | 'merge' | 'split';
+          owner 'lower_fid' | 'longer' | 'priority' (+ profile);
+          same_attrs (bool) / fields: for 'merge', only join lines whose fields match.
+      trim  - the shared stretch stays in the owner and is cut out of the other line
+              (a line that is fully covered is deleted).
+      merge - the two lines become one line (the longer keeps the FID).
+      split - every line is cut at the overlap; the shared stretch becomes ONE new
+              feature (attributes copied from the owner)."""
+    plan = Plan()
+    mode = opts.get("mode", "trim")
+    tol = _tol(layer)
+    met = Metric(layer)
+    multi = QgsWkbTypes.isMultiType(layer.wkbType())
+
+    # one entry per pair of lines: the overlapping stretches are collected together
+    pairs = {}
+    for e in errors:
+        if e.get("b") is None or not _ok(e.get("geom")):
+            continue
+        key = (min(e["a"], e["b"]), max(e["a"], e["b"]))
+        pairs.setdefault(key, []).append(e["geom"])
+
+    def feat(fid):
+        f = layer.getFeature(fid)
+        return f if f.isValid() and _ok(f.geometry()) else None
+
+    if mode == "merge":
+        n_ok = n_skip = 0
+        for (a, b) in sorted(pairs):
+            fa, fb = feat(a), feat(b)
+            if fa is None or fb is None or a in plan.delete or b in plan.delete:
+                n_skip += 1
+                continue
+            if opts.get("same_attrs") and not _same_attrs(layer, fa, fb, opts.get("fields")):
+                n_skip += 1
+                d = _diff_fields(layer, fa, fb, opts.get("fields") or [])
+                plan.notes.append("FID %s / %s: %s differ - not merged."
+                                  % (a, b, ", ".join(d) if d else "attributes"))
+                continue
+            ga, gb = _cur(layer, plan, a), _cur(layer, plan, b)
+            try:
+                merged = QgsGeometry.unaryUnion([ga, gb])
+                merged = merged.mergeLines() if _ok(merged) else None
+                pieces = [p for p in _parts(merged) if _is_kind(p, LINE)] if _ok(merged) else []
+            except Exception as ex:
+                n_skip += 1
+                plan.warnings.append("FID %s / %s skipped: %s" % (a, b, ex))
+                continue
+            if len(pieces) != 1:
+                n_skip += 1
+                plan.notes.append("FID %s / %s: the result is not one line - skipped." % (a, b))
+                continue
+            keep, drop = (a, b) if met.length(ga) >= met.length(gb) else (b, a)
+            plan.modify[keep] = pieces[0]
+            plan.modify.pop(drop, None)
+            plan.delete.append(drop)
+            n_ok += 1
+            plan.notes.append("FID %s merged into FID %s." % (drop, keep))
+        plan.notes.insert(0, "%d pair(s) merged, %d skipped." % (n_ok, n_skip))
+        plan.preview = list(plan.modify.values())
+        return plan
+
+    # ---- trim / split: first decide who keeps each shared stretch
+    geoms = {}
+    cuts = {}          # fid -> overlap areas (flat buffers) to cut out of that line
+    shared = []        # (owner, shared stretch) for 'split'
+    for (a, b) in sorted(pairs):
+        fa, fb = feat(a), feat(b)
+        if fa is None or fb is None:
+            continue
+        geoms[a], geoms[b] = fa.geometry(), fb.geometry()
+        model = _LineOwnerModel(layer, geoms, met)
+        owner, loser = _line_owner(layer, fa, fb, geoms[a], geoms[b], opts, model, met)
+        zone = _flat_buffer(QgsGeometry.collectGeometry(pairs[(a, b)]), tol)
+        if not _ok(zone):
+            continue
+        if mode == "split":
+            cuts.setdefault(a, []).append(zone)
+            cuts.setdefault(b, []).append(zone)
+            part = geoms[owner].intersection(zone)
+            for p in _line_pieces(part, tol):
+                shared.append((owner, p))
+            plan.notes.append("FID %s / FID %s: overlap goes to FID %s." % (a, b, owner))
+        else:
+            cuts.setdefault(loser, []).append(zone)
+            plan.notes.append("FID %s / FID %s: overlap stays in FID %s." % (a, b, owner))
+
+    n_del = 0
+    for fid in sorted(cuts):
+        g = geoms.get(fid)
+        zone = QgsGeometry.unaryUnion(cuts[fid]) if len(cuts[fid]) > 1 else cuts[fid][0]
+        try:
+            rest = _line_pieces(g.difference(zone), tol)
+        except Exception as ex:
+            plan.warnings.append("FID %s skipped: %s" % (fid, ex))
+            continue
+        if not rest:
+            if mode == "split":
+                plan.warnings.append("FID %s skipped: nothing would be left." % fid)
+                continue
+            plan.delete.append(fid)
+            n_del += 1
+            plan.notes.append("FID %s is fully covered by another line - deleted." % fid)
+        elif len(rest) == 1 or multi:
+            plan.modify[fid] = rest[0] if len(rest) == 1 else QgsGeometry.collectGeometry(rest)
+            plan.notes.append("FID %s: overlap removed." % fid)
+        else:
+            _apply_pieces(layer, plan, fid, rest, "overlap removed")
+
+    if mode == "split":
+        done = []                              # shared stretches already planned
+        for owner, p in shared:
+            if done:
+                p = p.difference(_flat_buffer(QgsGeometry.collectGeometry(done), tol))
+            for q in _line_pieces(p, tol):
+                plan.add.append({"geom": q, "source": owner, "attr_mode": "copy"})
+                done.append(q)
+                plan.notes.append("New feature for the shared stretch (%.2f m, attributes of FID %s)."
+                                  % (met.length(q), owner))
+    if n_del:
+        plan.warnings.append("%d feature(s) are fully covered by another line and will be deleted."
+                             % n_del)
+    plan.preview = ([g for g in plan.modify.values()] + [a["geom"] for a in plan.add])
+    return plan
+
+
 def plan_duplicate_points(layer, errors, opts):
     """Coincident points: keep the lowest FID of each group, delete the others."""
     plan = Plan()

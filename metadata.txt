@@ -2,7 +2,7 @@
 name=Topokeun - Topology Checker & Fixer
 qgisMinimumVersion=3.16
 description=Topology checker and fixer for points, lines, and polygons with tolerance filtering.
-version=0.8.15
+version=0.8.16
 author=Damar Galih Maulida
 email=damargalih.big@gmail.com
 about=Alternative to the built-in QGIS Topology Checker that not only detects topology errors but can also fix them.
@@ -17,7 +17,9 @@ category=Vector
 icon=icon.png
 experimental=True
 deprecated=False
-changelog=0.8.15
+changelog=0.8.16
+    - Line overlap fix: remove, merge or cut overlapping segments
+    0.8.15
     - Fix author email
     0.8.14
     - Code quality: no ambiguous variable names, no lambda assignments
