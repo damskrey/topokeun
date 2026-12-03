@@ -12,6 +12,10 @@ avoid false positives.
 - Tolerance, minimum size and sliver filtering to reduce false positives.
 - Export detected errors and highlight them on the map canvas.
 
+## Screenshots
+<img width="800" alt="Topokeun panel" src="https://github.com/user-attachments/assets/f3c84ef3-351e-4dde-89d9-2b7fa6cd4e0c" />
+<img width="800" alt="Detected errors and fix results" src="https://github.com/user-attachments/assets/65690fc5-e967-4700-8ecd-963c2874e1a0" />
+
 ## Supported rules
 
 | Geometry | Rules |
