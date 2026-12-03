@@ -11,6 +11,9 @@ from qgis.core import (
 )
 from qgis.PyQt.QtCore import QVariant
 from qgis.PyQt.QtGui import QColor
+import logging
+
+_log = logging.getLogger(__name__)
 
 POLY = QgsWkbTypes.GeometryType.PolygonGeometry
 LINE = QgsWkbTypes.GeometryType.LineGeometry
@@ -166,7 +169,7 @@ def _load_geoms(layer, selected_only, xf, prog=None, lo=0, hi=100, extent_out=No
             g.get().dropZValue()
             g.get().dropMValue()
         except Exception:
-            pass
+            _log.debug("Ignored error", exc_info=True)
         if xf is not None:
             g.transform(xf)
         out[f.id()] = g
@@ -939,7 +942,7 @@ def compute(job, progress=None):
                             QgsGeometry.fromPointXY(e.where()))
                         found = True
                 except Exception:
-                    pass
+                    _log.debug("Ignored error", exc_info=True)
                 if not found:
                     add("invalid", fid, None, 0.0, "", "invalid geometry",
                         g.centroid())
@@ -1000,7 +1003,7 @@ def compute(job, progress=None):
                             QgsMessageLog.logMessage(traceback.format_exc(),
                                                      "Topokeun - Topology Checker")
                         except Exception:
-                            pass
+                            _log.debug("Ignored error", exc_info=True)
                         info[i] = (None, [])
                 try:
                     from qgis.core import QgsMessageLog
@@ -1015,7 +1018,7 @@ def compute(job, progress=None):
                            sum(1 for v in info.values() if v[0] is None)),
                         "Topokeun - Topology Checker")
                 except Exception:
-                    pass
+                    _log.debug("Ignored error", exc_info=True)
                 for i, gd in enumerate(gaps):
                     gp, kind = gd["geom"], gd["kind"]
                     edge, faces = info[i]
@@ -1178,7 +1181,7 @@ def _renderer(vl, gt, types):
                 sl.setStrokeColor(QColor(r, g_, b, 255))
                 sl.setStrokeWidth(0.6)
             except Exception:
-                pass
+                _log.debug("Ignored error", exc_info=True)
         else:
             sym.setColor(QColor(r, g_, b))
             if gt == POINT:

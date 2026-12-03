@@ -5,6 +5,9 @@ from qgis.PyQt.QtCore import Qt
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction
 from qgis.core import QgsApplication
+import logging
+
+_log = logging.getLogger(__name__)
 
 
 class TopokeunPlugin:
@@ -39,11 +42,11 @@ class TopokeunPlugin:
             try:
                 self.dock.clear_gap_highlight()
             except Exception:
-                pass
+                _log.debug("Ignored error", exc_info=True)
             try:
                 self.dock.cleanup_results()
             except Exception:
-                pass
+                _log.debug("Ignored error", exc_info=True)
             self.iface.removeDockWidget(self.dock)
             self.dock.deleteLater()
             self.dock = None

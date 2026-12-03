@@ -15,6 +15,9 @@ from qgis.core import (
 
 from . import checker, profile as prof
 from .checker import POLY, LINE, POINT, _gtype, _ok, _is_kind, _parts, _polys_only
+import logging
+
+_log = logging.getLogger(__name__)
 
 
 class Plan:
@@ -116,7 +119,7 @@ def fit_geometry(layer, geom):
         if QgsWkbTypes.hasM(wt):
             ag.addMValue(0.0)
     except Exception:
-        pass
+        _log.debug("Ignored error", exc_info=True)
     multi = QgsWkbTypes.isMultiType(wt)
     if multi and not g.isMultipart():
         g.convertToMultiType()
@@ -287,7 +290,7 @@ def _exact_gap(gap, geoms):
                 if hole.contains(pt):
                     return hole, True
     except Exception:
-        pass
+        _log.debug("Ignored error", exc_info=True)
     return gap, False
 
 
@@ -711,7 +714,7 @@ def plan_dangles(layer, errors, opts):
                     if t2.insertVertex(mp.x(), mp.y(), after):
                         plan.modify[tfid] = t2
             except Exception:
-                pass
+                _log.debug("Ignored error", exc_info=True)
         n_ok += 1
         plan.notes.append("FID %s: end snapped to FID %s (%.3f m)."
                           % (fid, tfid, met.length(QgsGeometry.fromPolylineXY([pt, QgsPointXY(mp)]))))
@@ -937,7 +940,7 @@ def _drop_outside_rings(g):
                     dropped.append(hole)
                     continue
             except Exception:
-                pass
+                _log.debug("Ignored error", exc_info=True)
             keep.append(ring)
         out.append(keep)
     return QgsGeometry.fromMultiPolygonXY(out), dropped

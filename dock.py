@@ -23,6 +23,9 @@ from . import checker, exporter, exceptions, fixer, verify, recheck, ui_prefs
 from .task import CheckTask
 from .fix_dialog import FixDialog, zoom_to, zoom_closer
 from .highlight import Highlighter
+import logging
+
+_log = logging.getLogger(__name__)
 
 # (key, label, layer kinds, default, tooltip)
 CHECKS = [
@@ -758,11 +761,11 @@ class TopologyDock(QDockWidget):
             if d.isFloating():
                 QgsSettings().setValue(KEY_GEOM, d.saveGeometry())
         except Exception:
-            pass
+            _log.debug("Ignored error", exc_info=True)
         try:
             t.setParent(None)
         except Exception:
-            pass
+            _log.debug("Ignored error", exc_info=True)
         rl.removeWidget(self._placeholder)
         self._placeholder.hide()
         rl.insertWidget(min(self._table_pos, rl.count()), t, 1)
@@ -813,7 +816,7 @@ class TopologyDock(QDockWidget):
             self.iface.removeDockWidget(self._res_dock)
             self._res_dock.deleteLater()
         except Exception:
-            pass
+            _log.debug("Ignored error", exc_info=True)
         self._res_dock = None
 
     # ------------------------------------------------------ settings
@@ -857,7 +860,7 @@ class TopologyDock(QDockWidget):
 
     def _aoi_key(self, layer):
         raw = "%s|%s" % (QgsProject.instance().fileName(), layer.name())
-        return PFX + "aoi/" + hashlib.md5(raw.encode("utf-8")).hexdigest()
+        return PFX + "aoi/" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
 
     def _restore_aoi(self, layer):
         """Remember the AOI chosen for each layer (per project)."""
@@ -1120,9 +1123,9 @@ class TopologyDock(QDockWidget):
                     try:
                         idx.add(int(f["err_id"]))
                     except (TypeError, ValueError):
-                        pass
+                        _log.debug("Ignored error", exc_info=True)
             except RuntimeError:
-                pass
+                _log.debug("Ignored error", exc_info=True)
         return idx
 
     def _selected_errors(self):
@@ -1156,10 +1159,10 @@ class TopologyDock(QDockWidget):
                         if int(f["err_id"]) in idx_set:
                             ids.append(f.id())
                     except (TypeError, ValueError):
-                        pass
+                        _log.debug("Ignored error", exc_info=True)
                 lyr.selectByIds(ids)
             except RuntimeError:
-                pass
+                _log.debug("Ignored error", exc_info=True)
 
     def _on_map_selection_changed(self, *args):
         if self._syncing:
@@ -1241,7 +1244,7 @@ class TopologyDock(QDockWidget):
             try:
                 self._exc_layer.setSubsetString(self.store.subset_filter())
             except RuntimeError:
-                pass
+                _log.debug("Ignored error", exc_info=True)
 
     def _on_reuse_toggled(self, checked):
         self.store.reuse_saved = bool(checked)
@@ -1256,7 +1259,7 @@ class TopologyDock(QDockWidget):
                 if not self._exc_layer.isEditable():
                     QgsProject.instance().removeMapLayer(self._exc_layer.id())
             except RuntimeError:
-                pass
+                _log.debug("Ignored error", exc_info=True)
         self._exc_layer = None
         self._exc_src = None
 
@@ -1336,18 +1339,18 @@ class TopologyDock(QDockWidget):
                 self._undo_stack.indexChanged.disconnect(self._update_undo_buttons)
                 self._undo_stack.indexChanged.disconnect(self._on_undo_index)
         except Exception:
-            pass
+            _log.debug("Ignored error", exc_info=True)
         try:
             if self._hooked_layer is not None:
                 self._hooked_layer.afterCommitChanges.disconnect(self._on_layer_committed)
                 self._hooked_layer.afterRollBack.disconnect(self._on_layer_rolled_back)
         except Exception:
-            pass
+            _log.debug("Ignored error", exc_info=True)
         for sig, slot in self._edit_signals(self._hooked_layer):
             try:
                 sig.disconnect(slot)
             except Exception:
-                pass
+                _log.debug("Ignored error", exc_info=True)
         self._hooked_layer = None
         self._reset_dirty()
         try:
@@ -1355,12 +1358,12 @@ class TopologyDock(QDockWidget):
             layer.afterRollBack.connect(self._on_layer_rolled_back)
             self._hooked_layer = layer
         except Exception:
-            pass
+            _log.debug("Ignored error", exc_info=True)
         for sig, slot in self._edit_signals(layer):
             try:
                 sig.connect(slot)
             except Exception:
-                pass
+                _log.debug("Ignored error", exc_info=True)
         try:
             self._undo_stack = layer.undoStack()
             self._undo_stack.indexChanged.connect(self._update_undo_buttons)
@@ -1451,7 +1454,7 @@ class TopologyDock(QDockWidget):
             self._dirty_timer.stop()
             self._update_recheck_button()
         except Exception:
-            pass
+            _log.debug("Ignored error", exc_info=True)
 
     def _update_recheck_button(self):
         n = len(self._dirty_fids)
@@ -1468,7 +1471,7 @@ class TopologyDock(QDockWidget):
             if it.nextFeature(f):
                 return f.geometry()
         except Exception:
-            pass
+            _log.debug("Ignored error", exc_info=True)
         return None
 
     def _mark_dirty(self, fid, *geoms):
@@ -1485,7 +1488,7 @@ class TopologyDock(QDockWidget):
                     else:
                         self._dirty_rect.combineExtentWith(bb)
             except Exception:
-                pass
+                _log.debug("Ignored error", exc_info=True)
         self._update_recheck_button()
         if self.chk_auto.isChecked():
             self._dirty_timer.start(700)       # wait until the edits stop
@@ -1641,7 +1644,7 @@ class TopologyDock(QDockWidget):
             self.cmb_layer.setLayer(layer)
             self.run()
         except RuntimeError:
-            pass
+            _log.debug("Ignored error", exc_info=True)
 
     def _on_fix_closed(self, dlg, layer):
         self._fix_dlg = None    # solved errors were already marked when the fix was applied
@@ -1769,7 +1772,7 @@ class TopologyDock(QDockWidget):
         try:
             self.iface.statusBarIface().showMessage(text, ms)
         except Exception:
-            pass
+            _log.debug("Ignored error", exc_info=True)
 
     def _hide_highlight(self):
         """Remove the highlight from the map (the rubber bands AND the yellow selection of
@@ -1783,7 +1786,7 @@ class TopologyDock(QDockWidget):
                     if checker._alive(lyr):
                         lyr.removeSelection()
                 except RuntimeError:
-                    pass
+                    _log.debug("Ignored error", exc_info=True)
         finally:
             self._syncing = False
         self._status("Highlight hidden - left-click a row to show it again.")
@@ -1820,7 +1823,7 @@ class TopologyDock(QDockWidget):
                 "Zoom 1:%d  -  double-click again to zoom closer, "
                 "Shift+double-click to zoom out" % round(scale), 5000)
         except Exception:
-            pass
+            _log.debug("Ignored error", exc_info=True)
 
     def _on_select(self):
         if self._syncing:

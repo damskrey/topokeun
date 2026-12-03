@@ -5,6 +5,9 @@ Stored with QgsSettings, so they survive restarts and are shared by every window
 (dock, fix dialog, overlap review). Change them in the Settings tab.
 """
 from qgis.core import QgsSettings
+import logging
+
+_log = logging.getLogger(__name__)
 
 PFX = "Topokeun/ui/"
 
@@ -38,7 +41,7 @@ def set_pref(key, value):
     try:
         QgsSettings().setValue(PFX + key, value)
     except Exception:
-        pass
+        _log.debug("Ignored error", exc_info=True)
 
 
 def highlight_px():

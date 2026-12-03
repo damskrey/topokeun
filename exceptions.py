@@ -18,6 +18,9 @@ from qgis.core import (
 from qgis.PyQt.QtCore import QVariant
 
 from . import checker, exporter
+import logging
+
+_log = logging.getLogger(__name__)
 
 LEGACY = "exceptions"      # single shared table used by v0.4.0
 FIELDS = [
@@ -157,7 +160,7 @@ class ExceptionStore:
                     lyr.dataProvider().reloadData()
                     lyr.triggerRepaint()
             except Exception:
-                pass
+                _log.debug("Ignored error", exc_info=True)
 
     # ------------------------------------------------------------ read
     def load(self):

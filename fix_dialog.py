@@ -21,6 +21,9 @@ from qgis.gui import QgsRubberBand
 from . import checker, fixer, profile as prof
 from .highlight import Highlighter
 from . import ui_prefs
+import logging
+
+_log = logging.getLogger(__name__)
 
 GEOM_KEY = "Topokeun/geom/"
 
@@ -37,21 +40,21 @@ def place_dialog(dlg, key, w, h, main=None):
         if geom is not None and dlg.restoreGeometry(geom):
             return
     except Exception:
-        pass
+        _log.debug("Ignored error", exc_info=True)
     dlg.resize(w, h)
     try:
         if main is not None:
             g = main.geometry()
             dlg.move(max(g.left(), g.right() - w - 12), g.top() + 70)
     except Exception:
-        pass
+        _log.debug("Ignored error", exc_info=True)
 
 
 def remember_dialog(dlg, key):
     try:
         QgsSettings().setValue(GEOM_KEY + key, dlg.saveGeometry())
     except Exception:
-        pass
+        _log.debug("Ignored error", exc_info=True)
 
 
 def zoom_closer(iface, layer, error, factor=2.0):
@@ -83,19 +86,19 @@ def zoom_to(iface, layer, geom, flash=True):
             if canvas.scale() < min_scale:        # tiny error: do not zoom absurdly far in
                 canvas.zoomScale(min_scale)
         except Exception:
-            pass
+            _log.debug("Ignored error", exc_info=True)
     else:                                          # a point: centre on it at the close scale
         canvas.setCenter(rect.center())
         try:
             canvas.zoomScale(min_scale)
         except Exception:
-            pass
+            _log.debug("Ignored error", exc_info=True)
     canvas.refresh()
     if flash:
         try:
             canvas.flashGeometries([geom], layer.crs())
         except Exception:
-            pass
+            _log.debug("Ignored error", exc_info=True)
 
 
 POLICY_ITEMS = [("Copy from source", "copy"), ("Empty", "null"),
@@ -186,7 +189,7 @@ class FixDialog(QDialog):
             if st is not None:
                 self._vsplit.restoreState(st)
         except Exception:
-            pass
+            _log.debug("Ignored error", exc_info=True)
         row = QHBoxLayout()
         self.btn_undo = QPushButton("Undo fix")
         self.btn_redo = QPushButton("Redo fix")
@@ -210,7 +213,7 @@ class FixDialog(QDialog):
         try:
             layer.undoStack().indexChanged.connect(self._on_undo_index)
         except Exception:
-            pass
+            _log.debug("Ignored error", exc_info=True)
 
     @staticmethod
     def _scrolled(w):
@@ -840,7 +843,7 @@ class FixDialog(QDialog):
         try:
             QgsSettings().setValue(GEOM_KEY + "fix2_split", self._vsplit.saveState())
         except Exception:
-            pass
+            _log.debug("Ignored error", exc_info=True)
         super().done(result)
 
     def hideEvent(self, event):
@@ -1074,19 +1077,19 @@ class OverlapReviewDialog(QDialog):
             try:
                 rb.hide()
             except Exception:
-                pass
+                _log.debug("Ignored error", exc_info=True)
             try:
                 rb.reset(QgsWkbTypes.GeometryType.PolygonGeometry)
             except Exception:
                 try:
                     rb.reset()
                 except Exception:
-                    pass
+                    _log.debug("Ignored error", exc_info=True)
             try:
                 if scene is not None:
                     scene.removeItem(rb)
             except Exception:
-                pass
+                _log.debug("Ignored error", exc_info=True)
 
     def _highlight(self):
         """Covering features in yellow, the selected one in red (drawn after the

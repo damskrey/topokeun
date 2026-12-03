@@ -13,6 +13,9 @@ from qgis.core import (
 from qgis.gui import QgsRubberBand, QgsVertexMarker
 
 from . import ui_prefs
+import logging
+
+_log = logging.getLogger(__name__)
 
 NO_FILL = QColor(0, 0, 0, 0)
 
@@ -55,7 +58,7 @@ class Highlighter:
                 self._band(g, layer, gt, halo, NO_FILL, halo_px + extra)
                 self._band(g, layer, gt, line, fill, core + extra)
             except Exception:
-                pass
+                _log.debug("Ignored error", exc_info=True)
         if markers:
             self._markers(markers, layer, line, under)
 
@@ -69,7 +72,7 @@ class Highlighter:
             try:
                 rb.setIconSize(int(width) * 3)
             except Exception:
-                pass
+                _log.debug("Ignored error", exc_info=True)
         self.rbs.append(rb)
 
     def _markers(self, points, layer, color, under):
@@ -91,7 +94,7 @@ class Highlighter:
                     mk.setColor(col)
                     self.rbs.append(mk)
                 except Exception:
-                    pass
+                    _log.debug("Ignored error", exc_info=True)
 
     def clear(self):
         items, self.rbs = self.rbs, []
@@ -103,13 +106,13 @@ class Highlighter:
             try:
                 it.hide()
             except Exception:
-                pass
+                _log.debug("Ignored error", exc_info=True)
             try:
                 it.reset(QgsWkbTypes.GeometryType.PolygonGeometry)     # rubber bands only
             except Exception:
-                pass
+                _log.debug("Ignored error", exc_info=True)
             try:
                 if scene is not None:
                     scene.removeItem(it)
             except Exception:
-                pass
+                _log.debug("Ignored error", exc_info=True)

@@ -13,6 +13,9 @@ from qgis.core import (
     QgsProject, QgsVectorLayerUtils,
 )
 from qgis.PyQt.QtCore import QVariant
+import logging
+
+_log = logging.getLogger(__name__)
 
 SCOPE = "Topokeun"
 POLICIES = ("copy", "null", "default", "expr")
@@ -29,7 +32,7 @@ def nz(v):
         if v == NULL:
             return None
     except Exception:
-        pass
+        _log.debug("Ignored error", exc_info=True)
     return v
 
 
@@ -66,7 +69,7 @@ def default_rule(layer, idx):
         if dd.isValid() and dd.applyOnUpdate():
             policy, recalc = "default", True   # e.g. an area/length column
     except Exception:
-        pass
+        _log.debug("Ignored error", exc_info=True)
     return {"policy": policy, "expr": "", "recalc": recalc}
 
 
@@ -128,7 +131,7 @@ def load_profile(layer):
         if ok and txt:
             merge_profile(base, json.loads(txt))
     except Exception:
-        pass
+        _log.debug("Ignored error", exc_info=True)
     return base
 
 
