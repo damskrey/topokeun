@@ -1312,8 +1312,8 @@ class TopologyDock(QDockWidget):
         dlg = FixDialog(self.iface, layer, sel, self.iface.mainWindow(),
                         provider=self._fix_candidates)
         dlg.setWindowModality(Qt.WindowModality.NonModal)      # the map stays usable while fixing
-        dlg.applied.connect(lambda l=layer, d=dlg: self._on_fix_applied(l, list(d.errors)))
-        dlg.finished.connect(lambda _r, d=dlg, l=layer: self._on_fix_closed(d, l))
+        dlg.applied.connect(lambda lyr=layer, d=dlg: self._on_fix_applied(lyr, list(d.errors)))
+        dlg.finished.connect(lambda _r, d=dlg, lyr=layer: self._on_fix_closed(d, lyr))
         self._fix_dlg = dlg
         dlg.show()
         dlg.raise_()

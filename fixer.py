@@ -220,6 +220,21 @@ def describe_feature(layer, fid, profile, max_fields=3):
 
 
 # ------------------------------------------------------------------ multipart
+def _size_area(part):
+    """Size of a polygon part: its area."""
+    return part.area()
+
+
+def _size_length(part):
+    """Size of a line part: its length."""
+    return part.length()
+
+
+def _size_none(_part):
+    """Parts of other geometry types have no size."""
+    return 0
+
+
 def plan_multipart(layer, errors):
     """Multipart -> single part. Parts that touch/overlap (polygons) or connect
     end to end (lines) are merged back into one geometry; the rest is split:
@@ -245,15 +260,15 @@ def plan_multipart(layer, errors):
             if gt == POLY:
                 merged = _polys_only(QgsGeometry.unaryUnion(parts))
                 pieces = _parts(merged) if merged is not None else parts
-                size = lambda p: p.area()
+                size = _size_area
             elif gt == LINE:
                 merged = g.mergeLines()
                 pieces = ([p for p in _parts(merged) if _is_kind(p, LINE)]
                           if _ok(merged) else parts)
-                size = lambda p: p.length()
+                size = _size_length
             else:
                 pieces = parts
-                size = lambda p: 0
+                size = _size_none
         except Exception as ex:
             plan.warnings.append("FID %s skipped: %s" % (fid, ex))
             continue
