@@ -9,8 +9,8 @@ the layer's edit buffer.
 import itertools
 
 from qgis.core import (
-    Qgis, QgsCoordinateTransform, QgsFeatureRequest, QgsGeometry, QgsProject,
-    QgsPointXY, QgsVectorDataProvider, QgsWkbTypes,
+    Qgis, QgsCoordinateTransform, QgsFeature, QgsFeatureRequest, QgsGeometry, QgsProject,
+    QgsPointXY, QgsSpatialIndex, QgsVectorDataProvider, QgsWkbTypes,
 )
 
 from . import checker, profile as prof
@@ -852,23 +852,6 @@ def plan_intersections(layer, errors, opts=None):
 
 
 # ------------------------------------------------------------------ line overlap
-class _LenMetric:
-    """Stand-in for the overlap model's metric: 'size' of a line is its length."""
-
-    def __init__(self, met):
-        self._m = met
-
-    def area(self, g):
-        return self._m.length(g)
-
-
-class _LineOwnerModel:
-    """Just enough of OverlapModel for suggest_owner() to work on lines."""
-
-    def __init__(self, layer, geoms, met):
-        self.layer, self.orig, self.metric = layer, geoms, _LenMetric(met)
-
-
 def _flat_buffer(g, dist):
     """Buffer with flat ends: it stops exactly where the overlap stops."""
     try:
@@ -891,22 +874,70 @@ def _line_pieces(g, tol):
     return [p for p in parts if _is_kind(p, LINE) and p.length() > tol * 2]
 
 
-def _line_owner(layer, fa, fb, ga, gb, opts, model, met):
-    """FID of the line that keeps a shared stretch (and the other one that loses it)."""
-    a, b = fa.id(), fb.id()
+_COVERED_TOL_M = 0.08     # a shared stretch this close to a whole line's length IS that line
+_LOST_LINE_M = 0.25       # safety net: more line than this vanishing from a plan cancels it
+
+
+class _GeomIndex:
+    """Geometries with a spatial index, so that 'which of them are near this one'
+    does not mean looking at all of them (that made big layers quadratic)."""
+
+    def __init__(self):
+        self.items = []
+        self._idx = QgsSpatialIndex()
+
+    def add(self, geom):
+        feature = QgsFeature(len(self.items))
+        feature.setGeometry(geom)
+        self._idx.addFeature(feature)
+        self.items.append(geom)
+
+    def near(self, geom, margin):
+        box = geom.boundingBox()
+        box.grow(margin)
+        return [self.items[i] for i in self._idx.intersects(box)]
+
+
+def _priority_score(layer, geom, feature, profile, met):
+    """Priority of ONE line from the Settings-tab rule (lower wins), or None when the
+    line has no usable value (no rule, empty or unlisted value)."""
+    rule = (profile or {}).get("priority", {})
+    mode = rule.get("mode", "none")
+    try:
+        if mode == "field":
+            order = [str(v).strip().lower() for v in rule.get("values", [])]
+            field = rule.get("field", "")
+            if layer.fields().indexOf(field) < 0:
+                return None
+            value = prof.nz(feature[field])
+            text = "" if value is None else str(value).strip().lower()
+            return float(order.index(text)) if text in order else None
+        if mode == "expr":
+            value = prof.nz(prof.eval_expr(layer, rule.get("expr", ""), feature))
+            return None if value is None else float(value)
+        if mode in ("larger", "smaller"):
+            size = met.length(geom)
+            return -size if mode == "larger" else size
+    except Exception:
+        _log.debug("Priority value not usable for FID %s", feature.id(), exc_info=True)
+    return None
+
+
+def _owner_key(layer, feature, geom, opts, met):
+    """Sort key of a line: the SMALLEST key keeps a stretch that several lines share.
+    One key per line, so the order is the same for every pair (no cycles, which could
+    remove a stretch from all of its lines). The FID is the last tie-breaker."""
+    fid = feature.id()
+    length = round(met.length(geom), 6)
     rule = opts.get("owner", "longer")
     if rule == "priority":
-        w = suggest_owner(model, {"owners": [a, b]}, opts.get("profile") or {})
-        if w is not None:
-            return w, (b if w == a else a)
-        rule = "longer"                    # no usable priority value: fall back
-    if rule == "longer":
-        la, lb = met.length(ga), met.length(gb)
-        if abs(la - lb) > 1e-9:
-            w = a if la > lb else b
-            return w, (b if w == a else a)
-    w = min(a, b)
-    return w, (b if w == a else a)
+        score = _priority_score(layer, geom, feature, opts.get("profile") or {}, met)
+        if score is not None:
+            return (0, score, -length, fid)        # lines with a usable priority come first
+        return (1, 0.0, -length, fid)               # the rest: longer line, then lower FID
+    if rule == "lower_fid":
+        return (0, 0.0, 0.0, fid)
+    return (0, 0.0, -length, fid)                   # "longer"
 
 
 def plan_line_overlap(layer, errors, opts):
@@ -977,40 +1008,65 @@ def plan_line_overlap(layer, errors, opts):
     geoms = {}
     cuts = {}          # fid -> overlap areas (flat buffers) to cut out of that line
     shared = []        # (owner, shared stretch) for 'split'
+    keys = {}          # fid -> sort key (smallest key keeps a shared stretch)
+
+    def key_of(fid, feature):
+        if fid not in keys:
+            keys[fid] = _owner_key(layer, feature, geoms[fid], opts, met)
+        return keys[fid]
+
     for (a, b) in sorted(pairs):
         fa, fb = feat(a), feat(b)
         if fa is None or fb is None:
             continue
-        geoms[a], geoms[b] = fa.geometry(), fb.geometry()
-        model = _LineOwnerModel(layer, geoms, met)
-        owner, loser = _line_owner(layer, fa, fb, geoms[a], geoms[b], opts, model, met)
+        geoms[a], geoms[b] = QgsGeometry(fa.geometry()), QgsGeometry(fb.geometry())
+        owner, loser = (a, b) if key_of(a, fa) <= key_of(b, fb) else (b, a)
         zone = _flat_buffer(QgsGeometry.collectGeometry(pairs[(a, b)]), tol)
         if not _ok(zone):
             continue
         if mode == "split":
             cuts.setdefault(a, []).append(zone)
             cuts.setdefault(b, []).append(zone)
-            part = geoms[owner].intersection(zone)
-            for p in _line_pieces(part, tol):
-                shared.append((owner, p))
+            for piece in _line_pieces(geoms[owner].intersection(zone), tol):
+                shared.append((owner, piece))
             plan.notes.append("FID %s / FID %s: overlap goes to FID %s." % (a, b, owner))
         else:
             cuts.setdefault(loser, []).append(zone)
             plan.notes.append("FID %s / FID %s: overlap stays in FID %s." % (a, b, owner))
 
+    # 'split': every shared stretch exists ONCE
+    stretches = []     # [owner, piece, provided_by_existing_line]
+    if mode == "split":
+        done = _GeomIndex()
+        for owner, piece in shared:
+            nearby = done.near(piece, tol * 2)
+            if nearby:
+                piece = piece.difference(_flat_buffer(QgsGeometry.collectGeometry(nearby), tol))
+            for part in _line_pieces(piece, tol):
+                stretches.append([owner, part, False])
+                done.add(part)
+
     n_del = 0
     for fid in sorted(cuts):
-        g = geoms.get(fid)
+        geom = geoms.get(fid)
         zone = QgsGeometry.unaryUnion(cuts[fid]) if len(cuts[fid]) > 1 else cuts[fid][0]
         try:
-            rest = _line_pieces(g.difference(zone), tol)
+            rest = _line_pieces(geom.difference(zone), tol)
         except Exception as ex:
             plan.warnings.append("FID %s skipped: %s" % (fid, ex))
             continue
         if not rest:
             if mode == "split":
-                plan.warnings.append("FID %s skipped: nothing would be left." % fid)
-                continue
+                # fully covered. If it IS the shared stretch (a duplicate, or the owner
+                # lying inside the other line) keep it as that stretch; else it is replaced
+                # by the shared feature and goes away
+                whole = met.length(geom)
+                provider = [st for st in stretches if st[0] == fid and not st[2]
+                            and abs(met.length(st[1]) - whole) <= _COVERED_TOL_M]
+                if provider:
+                    provider[0][2] = True
+                    plan.notes.append("FID %s is the shared stretch itself - kept as it is." % fid)
+                    continue
             plan.delete.append(fid)
             n_del += 1
             plan.notes.append("FID %s is fully covered by another line - deleted." % fid)
@@ -1020,19 +1076,50 @@ def plan_line_overlap(layer, errors, opts):
         else:
             _apply_pieces(layer, plan, fid, rest, "overlap removed")
 
-    if mode == "split":
-        done = []                              # shared stretches already planned
-        for owner, p in shared:
-            if done:
-                p = p.difference(_flat_buffer(QgsGeometry.collectGeometry(done), tol))
-            for q in _line_pieces(p, tol):
-                plan.add.append({"geom": q, "source": owner, "attr_mode": "copy"})
-                done.append(q)
-                plan.notes.append("New feature for the shared stretch (%.2f m, attributes of FID %s)."
-                                  % (met.length(q), owner))
+    for owner, part, provided in stretches:
+        if provided:
+            continue
+        plan.add.append({"geom": part, "source": owner, "attr_mode": "copy"})
+        plan.notes.append("New feature for the shared stretch (%.2f m, attributes of FID %s)."
+                          % (met.length(part), owner))
     if n_del:
         plan.warnings.append("%d feature(s) are fully covered by another line and will be deleted."
                              % n_del)
+
+    # ---- safety net: never lose line, and say so if an overlap would remain
+    touched = [f for f in geoms]
+    final = [g for f, g in plan.modify.items() if f in geoms]
+    final += [a["geom"] for a in plan.add]
+    final += [geoms[f] for f in touched if f not in plan.modify and f not in plan.delete]
+    final += [QgsGeometry(g) for f, g in plan.modify.items() if f not in geoms]
+    if touched and final:
+        try:
+            before = QgsGeometry.unaryUnion([geoms[f] for f in touched])
+            after = QgsGeometry.unaryUnion(final).buffer(tol * 3, 4)
+            lost = met.length(before.difference(after)) if _ok(after) else 0.0
+        except Exception:
+            _log.debug("Coverage check skipped", exc_info=True)
+            lost = 0.0
+        if lost > _LOST_LINE_M:
+            safe = Plan()
+            safe.warnings.append(
+                "Safety check: this fix would remove %.1f m of line from the data, so nothing "
+                "was changed. Try another 'Line that keeps the overlap' rule, and please report "
+                "this case." % lost)
+            return safe
+        remaining = 0.0
+        index = _GeomIndex()
+        for geom in final:
+            index.add(geom)
+        for i, first in enumerate(final):
+            box = first.boundingBox()
+            for j in index._idx.intersects(box):
+                if j <= i:
+                    continue
+                for part in _line_pieces(first.intersection(final[j]), tol):
+                    remaining += met.length(part)
+        if remaining > _COVERED_TOL_M:
+            plan.warnings.append("%.2f m of overlap would still remain after this fix." % remaining)
     plan.preview = ([g for g in plan.modify.values()] + [a["geom"] for a in plan.add])
     return plan
 
